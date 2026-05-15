@@ -1,0 +1,351 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flash Formatter</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f5f7fa;color:#333}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+h1{text-align:center;color:#232f3e;margin-bottom:4px;font-size:24px}
+.subtitle{text-align:center;color:#666;margin-bottom:20px;font-size:12px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panel{background:#fff;border-radius:8px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.panel h2{color:#232f3e;margin-bottom:12px;font-size:16px;border-bottom:2px solid #ff9900;padding-bottom:5px}
+textarea{width:100%;border:1px solid #ddd;border-radius:5px;padding:10px;font-size:11px;font-family:Consolas,monospace;resize:vertical;line-height:1.4}
+textarea:focus{border-color:#ff9900;outline:none}
+#inputArea{min-height:550px}
+.btn{padding:9px 20px;border:none;border-radius:5px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:5px}
+.btn-primary{background:#ff9900;color:#fff}
+.btn-primary:hover{background:#e88a00}
+.btn-success{background:#4caf50;color:#fff}
+.btn-success:hover{background:#43a047}
+.btn-outline{background:transparent;border:2px solid #232f3e;color:#232f3e}
+.btn-outline:hover{background:#232f3e;color:#fff}
+.btn-group{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.preview-box{border:1px solid #ddd;border-radius:5px;padding:15px;background:#fff;min-height:550px;overflow-y:auto;font-size:13px;line-height:1.5}
+.preview-box[contenteditable="true"]{outline:2px dashed #ff9900}
+.badge{padding:3px 8px;border-radius:10px;font-size:10px;font-weight:600;margin-left:8px}
+.badge-green{background:#e8f5e9;color:#2e7d32}
+.badge-blue{background:#e3f2fd;color:#1565c0}
+.instructions{background:#f0f4f8;border:1px solid #e0e0e0;border-radius:5px;padding:10px;margin-bottom:12px;font-size:11px;line-height:1.6;color:#555}
+.copy-toast{position:fixed;bottom:30px;right:30px;background:#4caf50;color:#fff;padding:12px 24px;border-radius:6px;font-weight:600;opacity:0;transition:opacity 0.3s;z-index:1000}
+.copy-toast.show{opacity:1}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>&#9889; Flash Formatter</h1>
+<p class="subtitle">Paste Quick Suite output (HTML or plain text) &#8594; Get professionally styled flash &#8594; Copy to Outlook</p>
+
+<div class="layout">
+<div class="panel">
+<h2>&#9312; Paste Quick Suite Output</h2>
+<div class="instructions">
+<strong>Paste the entire Quick Suite output below</strong> (it can be HTML or plain text - the formatter handles both). Then click Format.
+</div>
+<textarea id="inputArea" placeholder="Paste Quick Suite output here..."></textarea>
+<div class="btn-group">
+<button class="btn btn-primary" onclick="formatFlash()">&#9889; Format Flash</button>
+<button class="btn btn-outline" onclick="document.getElementById('inputArea').value=''">Clear</button>
+</div>
+</div>
+
+<div class="panel">
+<h2>&#9313; Formatted Output <span class="badge badge-green" id="editBadge">View</span></h2>
+<div class="btn-group">
+<button class="btn btn-success" onclick="copyRichHTML()">&#128203; Copy for Outlook</button>
+<button class="btn btn-outline" onclick="toggleEdit()">&#9998; Edit</button>
+</div>
+<div class="preview-box" id="previewArea">
+<p style="color:#999;text-align:center;margin-top:150px;">Formatted flash will appear here</p>
+</div>
+</div>
+</div>
+</div>
+<div class="copy-toast" id="toast">Copied!</div>
+
+<script>
+let isEditing = false;
+
+function formatFlash() {
+    const raw = document.getElementById('inputArea').value.trim();
+    if (!raw) { alert('Please paste content first.'); return; }
+    
+    // Detect if input is HTML
+    const isHTML = /<\s*(table|tr|td|th|h[1-6]|ul|ol|li|p|b|i|hr|div|span)\b/i.test(raw);
+    
+    let output;
+    if (isHTML) {
+        output = restyleHTML(raw);
+    } else {
+        output = convertPlainText(raw);
+    }
+    
+    document.getElementById('previewArea').innerHTML = output;
+}
+
+function restyleHTML(html) {
+    // Parse the HTML and restyle it with our professional formatting
+    const parser = new DOMParser();
+    // Wrap in proper HTML if not already
+    let fullHTML = html;
+    if (!html.toLowerCase().includes('<html')) {
+        fullHTML = '<html><body>' + html + '</body></html>';
+    }
+    const doc = parser.parseFromString(fullHTML, 'text/html');
+    const body = doc.body;
+    
+    const today = new Date().toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
+    const monthYear = new Date().toLocaleDateString('en-US', {month:'long', year:'numeric'});
+    
+    // Extract title from h2 or first heading
+    let title = 'Program Flash';
+    const h2 = body.querySelector('h2');
+    if (h2) { title = h2.textContent.trim(); h2.remove(); }
+    
+    // Start building styled output
+    let out = '<div style="font-family:Segoe UI,Arial,sans-serif;color:#333;max-width:850px;margin:0 auto;">';
+    
+    // Header bar
+    out += '<div style="background:#232f3e;color:#fff;padding:14px 20px;font-size:17px;font-weight:700;">' + esc(title) + '</div>';
+    out += '<div style="background:#ff9900;padding:4px 20px;font-size:10px;color:#fff;margin-bottom:5px;">Formatted: ' + today + '</div>';
+    
+    // Process each child element
+    const children = Array.from(body.children);
+    for (const el of children) {
+        out += processElement(el);
+    }
+    
+    // Footer
+    out += '</div>';
+    return out;
+}
+
+function processElement(el) {
+    const tag = el.tagName.toLowerCase();
+    let html = '';
+    
+    if (tag === 'hr') {
+        // Skip hrs - we use section headers instead
+        return '';
+    }
+    
+    if (tag === 'h3' || tag === 'h2') {
+        // Section header - style as orange banner
+        let text = el.textContent.trim();
+        const hasUpdated = /\[UPDATED\]/i.test(text);
+        text = text.replace(/\[UPDATED\]/gi, '').trim();
+        
+        html += '<div style="background:#ff9900;color:#fff;padding:8px 14px;margin:18px 0 10px;font-weight:700;font-size:13px;border-radius:2px;">';
+        html += esc(text);
+        if (hasUpdated) html += ' <span style="background:#fff;color:#ff9900;padding:2px 7px;border-radius:3px;font-size:10px;margin-left:8px;">UPDATED</span>';
+        html += '</div>';
+        return html;
+    }
+    
+    if (tag === 'table') {
+        return styleTable(el);
+    }
+    
+    if (tag === 'ul' || tag === 'ol') {
+        return styleList(el, tag);
+    }
+    
+    if (tag === 'p') {
+        let content = el.innerHTML;
+        // Check if it's an update summary
+        if (/UPDATE SUMMARY/i.test(el.textContent)) {
+            html += '<div style="background:#e3f2fd;border-left:4px solid #1976d2;padding:10px 15px;margin:12px 0;font-size:12px;">';
+            html += '<strong style="color:#1565c0;">' + processInlineHTML(content) + '</strong>';
+            html += '</div>';
+            return html;
+        }
+        // Check if italic note
+        if (el.querySelector('i') && !el.querySelector('b')) {
+            html += '<p style="font-size:12px;color:#666;font-style:italic;margin:6px 8px 10px;padding:8px 12px;background:#f9f9f9;border-radius:4px;">' + processInlineHTML(content) + '</p>';
+            return html;
+        }
+        html += '<p style="font-size:13px;line-height:1.6;margin:5px 8px 10px;">' + processInlineHTML(content) + '</p>';
+        return html;
+    }
+    
+    // Fallback: just include the text
+    if (el.textContent.trim()) {
+        html += '<p style="font-size:13px;line-height:1.6;margin:5px 8px 10px;">' + processInlineHTML(el.innerHTML) + '</p>';
+    }
+    return html;
+}
+
+function styleTable(table) {
+    let html = '<table style="border-collapse:collapse;width:100%;margin:10px 0;font-size:11px;">';
+    const rows = table.querySelectorAll('tr');
+    
+    rows.forEach((row, i) => {
+        html += '<tr>';
+        const cells = row.querySelectorAll('th, td');
+        cells.forEach(cell => {
+            const isHeader = cell.tagName.toLowerCase() === 'th' || i === 0;
+            const isBold = cell.querySelector('b') !== null;
+            const cellText = cell.textContent.trim();
+            
+            if (isHeader || (i === 0)) {
+                html += '<th style="border:1px solid #999;padding:5px 8px;background:#232f3e;color:#fff;font-size:10px;text-align:left;font-weight:600;white-space:nowrap;">' + esc(cellText) + '</th>';
+            } else {
+                let style = 'border:1px solid #ccc;padding:4px 7px;font-size:11px;';
+                style += (i % 2 === 0) ? 'background:#f9f9f9;' : 'background:#fff;';
+                if (isBold) style += 'font-weight:700;';
+                // Color code
+                if (/not aligned/i.test(cellText) && parseInt(cellText) > 0) style += 'color:#c62828;font-weight:600;';
+                html += '<td style="' + style + '">' + esc(cellText) + '</td>';
+            }
+        });
+        html += '</tr>';
+    });
+    
+    html += '</table>';
+    return html;
+}
+
+function styleList(list, tag) {
+    let html = '<' + tag + ' style="margin:6px 8px 12px 28px;font-size:13px;line-height:1.8;">';
+    const items = list.querySelectorAll(':scope > li');
+    
+    items.forEach(li => {
+        let content = li.innerHTML;
+        let style = 'margin-bottom:5px;';
+        
+        // Highlight urgent items
+        if (/urgent|critical|blocker/i.test(li.textContent)) {
+            style += 'color:#c62828;';
+        }
+        
+        html += '<li style="' + style + '">' + processInlineHTML(content) + '</li>';
+    });
+    
+    html += '</' + tag + '>';
+    return html;
+}
+
+function processInlineHTML(html) {
+    // Keep <b>, <strong>, <i>, <em> but add styles
+    let out = html;
+    out = out.replace(/<b>/gi, '<strong style="color:#232f3e;">');
+    out = out.replace(/<\/b>/gi, '</strong>');
+    out = out.replace(/<i>/gi, '<em style="color:#555;">');
+    out = out.replace(/<\/i>/gi, '</em>');
+    // Style [UPDATED] tags
+    out = out.replace(/\[UPDATED\]/gi, '<span style="background:#e3f2fd;color:#1565c0;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600;">UPDATED</span>');
+    // Style URGENT
+    out = out.replace(/\bUrgent\b/g, '<span style="background:#ffebee;color:#c62828;padding:1px 5px;border-radius:3px;font-size:11px;font-weight:700;">Urgent</span>');
+    return out;
+}
+
+function esc(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// --- Plain text converter (fallback) ---
+function convertPlainText(text) {
+    const lines = text.split('\n');
+    const today = new Date().toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
+    const monthYear = new Date().toLocaleDateString('en-US', {month:'long', year:'numeric'});
+    
+    let out = '<div style="font-family:Segoe UI,Arial,sans-serif;color:#333;max-width:850px;">';
+    out += '<div style="background:#232f3e;color:#fff;padding:14px 20px;font-size:17px;font-weight:700;">Program Flash | ' + monthYear + '</div>';
+    out += '<div style="background:#ff9900;padding:4px 20px;font-size:10px;color:#fff;margin-bottom:5px;">Formatted: ' + today + '</div>';
+    
+    let inList = false, listTag = 'ul';
+    
+    for (const line of lines) {
+        const t = line.trim();
+        if (!t) { if (inList) { out += '</' + listTag + '>'; inList = false; } continue; }
+        
+        // Section header
+        const secMatch = t.match(/^([A-G])\.\s+(.+)/i);
+        if (secMatch) {
+            if (inList) { out += '</' + listTag + '>'; inList = false; }
+            const hasUpd = /\[UPDATED\]/i.test(secMatch[2]);
+            const title = secMatch[2].replace(/\[UPDATED\]/gi,'').trim();
+            out += '<div style="background:#ff9900;color:#fff;padding:8px 14px;margin:18px 0 10px;font-weight:700;font-size:13px;border-radius:2px;">' + esc(secMatch[1].toUpperCase() + '. ' + title);
+            if (hasUpd) out += ' <span style="background:#fff;color:#ff9900;padding:2px 7px;border-radius:3px;font-size:10px;">UPDATED</span>';
+            out += '</div>';
+            continue;
+        }
+        
+        // Numbered item
+        const numMatch = t.match(/^(\d+)[.)]\s+(.+)/);
+        if (numMatch) {
+            if (!inList || listTag !== 'ol') { if (inList) out += '</' + listTag + '>'; out += '<ol style="margin:6px 8px 12px 28px;font-size:13px;line-height:1.8;">'; inList = true; listTag = 'ol'; }
+            out += '<li style="margin-bottom:5px;">' + esc(numMatch[2]) + '</li>';
+            continue;
+        }
+        
+        // Bullet
+        const bulMatch = t.match(/^[-*\u2022]\s+(.+)/);
+        if (bulMatch) {
+            if (!inList || listTag !== 'ul') { if (inList) out += '</' + listTag + '>'; out += '<ul style="margin:6px 8px 12px 28px;font-size:13px;line-height:1.8;">'; inList = true; listTag = 'ul'; }
+            out += '<li style="margin-bottom:5px;">' + esc(bulMatch[1]) + '</li>';
+            continue;
+        }
+        
+        // Table row (pipe separated)
+        if (t.includes('|') && t.split('|').length >= 3) {
+            if (inList) { out += '</' + listTag + '>'; inList = false; }
+            // Collect all table rows
+            out += '<p style="font-size:13px;margin:5px 8px;">' + esc(t) + '</p>';
+            continue;
+        }
+        
+        // Regular text
+        if (inList) { out += '</' + listTag + '>'; inList = false; }
+        out += '<p style="font-size:13px;line-height:1.6;margin:5px 8px 10px;">' + esc(t) + '</p>';
+    }
+    if (inList) out += '</' + listTag + '>';
+    out += '</div>';
+    return out;
+}
+
+// --- Controls ---
+function toggleEdit() {
+    const area = document.getElementById('previewArea');
+    const badge = document.getElementById('editBadge');
+    isEditing = !isEditing;
+    area.contentEditable = isEditing;
+    badge.textContent = isEditing ? 'Edit' : 'View';
+    badge.className = isEditing ? 'badge badge-blue' : 'badge badge-green';
+}
+
+function copyRichHTML() {
+    const area = document.getElementById('previewArea');
+    try {
+        const htmlBlob = new Blob([area.innerHTML], {type:'text/html'});
+        const textBlob = new Blob([area.innerText], {type:'text/plain'});
+        navigator.clipboard.write([new ClipboardItem({'text/html':htmlBlob,'text/plain':textBlob})]).then(() => {
+            showToast('Copied with formatting! Paste into Outlook (Ctrl+V).');
+        });
+    } catch(e) {
+        const range = document.createRange();
+        range.selectNodeContents(area);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+        showToast('Copied! Paste into Outlook.');
+    }
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>
